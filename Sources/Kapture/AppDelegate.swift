@@ -113,7 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             do {
                 guard let image = try await ScreenCapture.selectArea() else { return } // user pressed Esc
                 captured = image
-                let text = try await TextRecognizer.recognize(in: image)
+                let from = Languages.from
+                let text = try await TextRecognizer.recognize(in: image,
+                                                              language: from == Languages.auto ? nil : from)
                 showResult(original: text, image: image)
             } catch {
                 Log.write("error: \(error.localizedDescription)")
@@ -146,9 +148,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let model = ResultModel(original: original, image: image, error: error)
         let view = ResultView(model: model)
-        let window = NSPanel(
+        let window = ResultPanel(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 440),
-            styleMask: [.titled, .closable, .resizable, .utilityWindow],
+            // Non-activating: the panel takes keyboard focus (so Esc works) without
+            // pulling focus away from the app the user was in. Clicking elsewhere
+            // then takes focus back from it, which drops it from the top (see ResultPanel).
+            styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -156,17 +161,85 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = NSHostingView(rootView: view)
         window.isReleasedWhenClosed = false
         window.level = .floating
-        // Panels hide by default whenever the app isn't active, and macOS doesn't
-        // always let a menu bar app activate itself — so the window would flash
-        // and vanish. Keep it on screen regardless of activation.
+        // Panels hide by default whenever the app isn't active; Kapture rarely is.
         window.hidesOnDeactivate = false
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.center()
         resultWindow = window
 
-        NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
-        Log.write("result window shown (app active: \(NSApp.isActive))")
+        // Start with no text box focused, so stray typing doesn't edit the text;
+        // a click puts the cursor in one.
+        DispatchQueue.main.async { window.makeFirstResponder(nil) }
+        Log.write("result window shown (key: \(window.isKeyWindow))")
+    }
+}
+
+/// The result window: floats above other windows while the user works with it, drops to
+/// a normal window when they click elsewhere or switch apps, and closes on Esc.
+final class ResultPanel: NSPanel {
+    /// True while the user works in a result window: it floats from when it opens or is
+    /// clicked until they click elsewhere or switch apps. (Kapture is never the frontmost
+    /// app, since the panel doesn't activate it.)
+    static var isInUse: Bool {
+        NSApp.windows.contains { $0 is ResultPanel && $0.isVisible && $0.level == .floating }
+    }
+
+    private var clickMonitor: Any?
+    private var appObserver: NSObjectProtocol?
+
+    override init(contentRect: NSRect, styleMask: NSWindow.StyleMask, backing: NSWindow.BackingStoreType,
+                  defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: styleMask, backing: backing, defer: flag)
+        // A click in another app or a switch to another app means the user moved on.
+        // (Global monitors for mouse events need no Accessibility permission.)
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
+            [weak self] _ in self?.dropFromTop("click elsewhere")
+        }
+        appObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            if app?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+                self?.dropFromTop("switched to another app")
+            }
+        }
+    }
+
+    private func dropFromTop(_ reason: String) {
+        guard level != .normal else { return }
+        level = .normal
+        Log.write("result window no longer on top (\(reason))")
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown { level = .floating }
+        // Esc closes the window even while a text box has focus (a text box would
+        // otherwise use it for word completion). Pop-up menus handle their own Esc.
+        if event.type == .keyDown, event.keyCode == 53,
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.function).isEmpty {
+            cancelOperation(nil)
+            return
+        }
+        super.sendEvent(event)
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        dropFromTop("lost focus")
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        Log.write("result window closed with Esc")
+        close()
+    }
+
+    override func close() {
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        if let appObserver { NSWorkspace.shared.notificationCenter.removeObserver(appObserver) }
+        clickMonitor = nil
+        appObserver = nil
+        super.close()
     }
 }

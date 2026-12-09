@@ -41,8 +41,8 @@ final class ClipboardWatcher {
         guard count != lastCount else { return }
         lastCount = count
 
-        // Copies made inside Kapture (its Copy buttons) don't count.
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier
+        // Copies made inside Kapture (its Copy buttons, ⌘C in its text boxes) don't count.
+        if ResultPanel.isInUse || NSWorkspace.shared.frontmostApplication?.processIdentifier
             == ProcessInfo.processInfo.processIdentifier {
             lastChange = nil
             return

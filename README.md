@@ -11,9 +11,10 @@ A small menu bar app for macOS. Select an area of the screen, or copy some text,
 ### Capture and translate
 - **Select any area** with ⌘⇧2 or a click on the menu bar icon. You get the familiar macOS crosshair: drag a rectangle, press Space to pick a whole window, or Esc to cancel.
 - **Text recognition** with Apple's Vision framework detects the language by itself. If nothing is found, Kapture tries again on an enlarged copy, which helps with small text and tight selections.
-- **Translation to English** with Apple's Translation framework. The source language is detected for you; if that guess fails on short or mixed text, Kapture lets macOS detect it instead. English text is shown as is.
+- **Translation to English** (or any language you pick) with Apple's Translation framework. The source language is detected for you; if that guess fails on short or mixed text, Kapture lets macOS detect it instead. Text already in the target language is shown as is.
+- **Choose the from and to languages** in the result window. **From** is Auto-detect by default; pick a language when detection gets it wrong, and Kapture also reads the next capture's text as that language. **To** is English by default. Changing either re-translates right away, the ⇄ button swaps them, and your choice is kept for later captures.
 - **Japanese, Chinese and Korean** are recognized and translated like any other language. Kanji-only Japanese with any kana nearby is treated as Japanese, not Chinese.
-- **The result window** shows the captured area, the extracted text and the English translation, each with a Copy button. It floats above other windows and works over full-screen apps.
+- **The result window** shows the captured area, the extracted text and the translation, each with a Copy button. Both texts can be edited: fix a misread word in the extracted text and Kapture translates it again once you stop typing. It floats above other windows until you click elsewhere or switch apps, takes keyboard focus without pulling it away from the app you're in, closes with Esc, and works over full-screen apps.
 
 ### Translate copied text
 - **⌘C ⌘C:** press ⌘C twice quickly in any app and Kapture translates what you copied. It watches only the clipboard's change counter, so it needs no Accessibility or Input Monitoring permission and reads the clipboard only after a double copy.
@@ -35,6 +36,7 @@ A small menu bar app for macOS. Select an area of the screen, or copy some text,
 | Select an area and translate | ⌘⇧2 |
 | Translate copied text | ⌘C ⌘C (twice quickly) |
 | In the crosshair: whole window / cancel | Space / Esc |
+| Close the result window | Esc |
 
 ## Permissions
 

@@ -6,23 +6,33 @@ enum TextRecognizer {
         var errorDescription: String? { "No text was found in the selected area." }
     }
 
-    /// Runs on-device OCR with automatic language detection.
-    /// If nothing is found, retries on an enlarged copy of the image, which helps
+    /// Runs on-device OCR. With `language` nil (or one Vision can't read) the language is
+    /// detected automatically; otherwise Vision reads the text as that language, which helps
+    /// when detection picks the wrong one (often with CJK). If nothing is found, retries on an enlarged copy of the image, which helps
     /// with small text and tight selections that crop letters at the edges.
-    static func recognize(in image: CGImage) async throws -> String {
-        let text = try await run(on: image)
+    static func recognize(in image: CGImage, language: String? = nil) async throws -> String {
+        let vision = language.flatMap(visionLanguage)
+        Log.write("ocr language: \(vision ?? "auto")")
+        let text = try await run(on: image, language: vision)
         Log.write("ocr pass 1 (\(image.width)x\(image.height)): \(text.count) chars")
         if !text.isEmpty { return text }
 
         if let padded = enlarged(image, scale: 2, padding: 24) {
-            let retry = try await run(on: padded)
+            let retry = try await run(on: padded, language: vision)
             Log.write("ocr pass 2 (\(padded.width)x\(padded.height)): \(retry.count) chars")
             if !retry.isEmpty { return retry }
         }
         throw NoTextFound()
     }
 
-    private static func run(on image: CGImage) async throws -> String {
+    /// Vision's identifier for a Translation language, like "ja-JP" for "ja", or nil if
+    /// Vision can't recognize text in it.
+    private static func visionLanguage(_ id: String) -> String? {
+        let supported = (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? []
+        return supported.first { Languages.same($0, id) }
+    }
+
+    private static func run(on image: CGImage, language: String?) async throws -> String {
         try await withCheckedThrowingContinuation { cont in
             let request = VNRecognizeTextRequest { request, error in
                 if let error { return cont.resume(throwing: error) }
@@ -33,7 +43,12 @@ enum TextRecognizer {
             }
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
-            request.automaticallyDetectsLanguage = true
+            if let language {
+                request.recognitionLanguages = [language]
+                request.automaticallyDetectsLanguage = false
+            } else {
+                request.automaticallyDetectsLanguage = true
+            }
 
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
