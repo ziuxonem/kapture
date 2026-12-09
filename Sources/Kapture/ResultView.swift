@@ -207,7 +207,7 @@ struct ResultView: View {
                 ForEach(model.languages, id: \.self) { Text(Languages.name($0)).tag($0) }
             }
             .labelsHidden()
-            .frame(width: 150)
+            .fixedSize()
             Button {
                 model.swap()
             } label: {
@@ -221,7 +221,7 @@ struct ResultView: View {
                 ForEach(model.languages, id: \.self) { Text(Languages.name($0)).tag($0) }
             }
             .labelsHidden()
-            .frame(width: 150)
+            .fixedSize()
             Spacer()
         }
         .controlSize(.small)

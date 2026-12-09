@@ -4,7 +4,9 @@
 
 <p align="center"><em>Kapture</em> is a play on “capture”: drag over any text on your screen, in any language, and read it in English.</p>
 
-A small menu bar app for macOS. Select an area of the screen, or copy some text, and Kapture extracts the text and translates it to English. Text recognition and translation both run on your Mac with Apple's own frameworks, so nothing is sent to a server. It is pure Swift/SwiftUI with no third-party dependencies.
+A small menu bar app for macOS. Select an area of the screen, or copy some text, and Kapture extracts the text and translates it: to English by default, or to any language you pick. Text recognition and translation both run on your Mac with Apple's own frameworks, so nothing is sent to a server. It is pure Swift/SwiftUI with no third-party dependencies.
+
+<p align="center"><img src="pics/result-window.png" width="520" alt="Kapture's result window: a captured Japanese sentence, the extracted text, From and To language menus, and the English translation"></p>
 
 ## Features
 
